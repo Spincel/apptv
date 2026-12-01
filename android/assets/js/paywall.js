@@ -16,9 +16,11 @@ const PaywallManager = (() => {
     PRO_KEY: "smartertv_pro_key",
     PLAN_NAME: "smartertv_plan_name",
     EXPIRES_AT: "smartertv_expires_at",
+    AFFILIATE_CACHE: "smartertv_affiliate_ads_cache",
   };
 
   let checkoutBaseUrl = "https://iptv.keopstore.online/#pricing";
+  const AFFILIATE_FEED_URL = "https://iptv.keopstore.online/data/affiliate-ads.json";
 
   let deviceId = "";
   let isPro = false;
@@ -28,38 +30,122 @@ const PaywallManager = (() => {
   let isAdSidebarActive = false;
   let licensePollingInterval = null;
 
-  // Rotating Ads Catalog (Google AdSense fallback / dynamic sponsor impressions)
-  const SAMPLE_ADS = [
+  // Fallback catalog used offline; overridden dynamically by /data/affiliate-ads.json
+  const DEFAULT_AFFILIATE_ADS = [
     {
-      title: "VPN de Alta Velocidad para TV",
-      desc: "Protege tu conexión y evita bloqueos de streaming en 4K.",
-      cta: "Más información",
-      icon: "🛡️",
-      color: "linear-gradient(135deg, #1e3a8a, #3b82f6)",
+      id: "fire-tv-4k",
+      action: "external",
+      store: "Amazon Afiliado",
+      badge: "TOP TV",
+      title: "Streaming Stick 4K para tu Pantalla",
+      desc: "Convierte cualquier televisor en Smart TV fluida con Android / Google TV y control por voz.",
+      priceTag: "Ver oferta en Amazon",
+      cta: "Ver producto →",
+      url: "https://www.amazon.com.mx/s?k=fire+tv+stick+4k",
+      icon: "📺",
+      color: "linear-gradient(135deg, #9a3412, #ea580c)",
     },
     {
-      title: "Control Remoto con Teclado AirMouse",
-      desc: "Navega más rápido en tu Google TV o TV Box con control por voz.",
-      cta: "Ver oferta especial",
+      id: "airmouse-teclado",
+      action: "external",
+      store: "Mercado Libre",
+      badge: "IDEAL APK",
+      title: "Control AirMouse + Teclado Inalámbrico",
+      desc: "Busca canales y escribe contraseñas en segundos en tu TV Box o Smart TV.",
+      priceTag: "Desde $249 MXN aprox.",
+      cta: "Ver en Mercado Libre →",
+      url: "https://listado.mercadolibre.com.mx/control-air-mouse-teclado",
       icon: "🎮",
-      color: "linear-gradient(135deg, #4c1d95, #8b5cf6)",
+      color: "linear-gradient(135deg, #065f46, #10b981)",
     },
     {
-      title: "Sonido Envolvente Soundbar 5.1",
-      desc: "Convierte tu sala en una sala de cine con Dolby Audio.",
-      cta: "Descubrir más",
-      icon: "🔊",
-      color: "linear-gradient(135deg, #064e3b, #10b981)",
+      id: "keopstore-equipos",
+      action: "external",
+      store: "KeopStore Oficial",
+      badge: "GARANTÍA",
+      title: "PCs, Mini PCs y Software a Medida",
+      desc: "Estaciones de trabajo probadas 24h, punto de venta offline y generador QR gratis.",
+      priceTag: "Envíos a todo México",
+      cta: "Visitar KeopStore →",
+      url: "https://www.keopstore.online/#computadoras",
+      icon: "🖥️",
+      color: "linear-gradient(135deg, #c2410c, #f59e0b)",
     },
     {
+      id: "hdmi-21-cable",
+      action: "external",
+      store: "Amazon Afiliado",
+      badge: "4K / 120Hz",
       title: "Cable HDMI 2.1 Ultra High Speed",
-      desc: "Soporte para 4K 120Hz y HDR10+ sin pérdidas de señal.",
-      cta: "Comprar ahora",
+      desc: "Evita parpadeos y cortes de video 4K HDR entre tu TV Box o PC y la pantalla.",
+      priceTag: "Ver precio hoy",
+      cta: "Ver en Amazon →",
+      url: "https://www.amazon.com.mx/s?k=cable+hdmi+2.1+4k",
       icon: "⚡",
-      color: "linear-gradient(135deg, #78350f, #f59e0b)",
+      color: "linear-gradient(135deg, #1e3a8a, #0284c7)",
+    },
+    {
+      id: "smartertv-pro",
+      action: "pro",
+      store: "SmarterTV PRO",
+      badge: "SIN ANUNCIOS",
+      title: "Desbloquea Pantalla Completa 100%",
+      desc: "Quita esta barra lateral para siempre o por mes y disfruta tus canales en pantalla completa.",
+      priceTag: "Desde $49 MXN",
+      cta: "💎 Activar PRO ahora",
+      url: "https://iptv.keopstore.online/#pricing",
+      icon: "💎",
+      color: "linear-gradient(135deg, #b45309, #f59e0b)",
     },
   ];
+  let affiliateAds = loadCachedAffiliateAds();
   let currentAdIndex = 0;
+
+  function escapeAdHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function sanitizeExternalUrl(url) {
+    const raw = String(url || "").trim();
+    return /^https?:\/\//i.test(raw) ? raw : "https://www.keopstore.online/";
+  }
+
+  function normalizeAdList(list) {
+    if (!Array.isArray(list) || !list.length) return DEFAULT_AFFILIATE_ADS.slice();
+    const valid = list.filter((item) => item && item.title && (item.url || item.action === "pro"));
+    return valid.length ? valid : DEFAULT_AFFILIATE_ADS.slice();
+  }
+
+  function loadCachedAffiliateAds() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.AFFILIATE_CACHE);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return normalizeAdList(parsed);
+      }
+    } catch (_) {}
+    return DEFAULT_AFFILIATE_ADS.slice();
+  }
+
+  async function refreshAffiliateAdsOnline() {
+    if (isPro) return;
+    try {
+      const res = await fetch(AFFILIATE_FEED_URL, { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      const nextList = normalizeAdList(data && data.ads);
+      affiliateAds = nextList;
+      localStorage.setItem(STORAGE_KEYS.AFFILIATE_CACHE, JSON.stringify(nextList));
+      if (currentAdIndex >= affiliateAds.length) currentAdIndex = 0;
+      if (isAdSidebarActive) renderCurrentAd();
+    } catch (_) {
+      // Keep cached/fallback ads offline
+    }
+  }
 
   function init() {
     deviceId = localStorage.getItem(STORAGE_KEYS.DEVICE_ID);
@@ -117,9 +203,10 @@ const PaywallManager = (() => {
 
     syncVideoControls();
 
-    // Verify online license status in background
+    // Verify online license status & refresh affiliate catalog in background
     if (!isPro) {
       checkLicenseStatusOnline();
+      refreshAffiliateAdsOnline();
     }
   }
 
@@ -211,13 +298,13 @@ const PaywallManager = (() => {
     document.body.classList.add("ads-sidebar-active");
     updateHeaderBadge();
 
-    // Start automatic ad rotator (every 30 seconds)
+    // Start automatic affiliate product rotator (every 25 seconds)
     renderCurrentAd();
     if (adRotateInterval) clearInterval(adRotateInterval);
     adRotateInterval = setInterval(() => {
-      currentAdIndex = (currentAdIndex + 1) % SAMPLE_ADS.length;
+      currentAdIndex = (currentAdIndex + 1) % affiliateAds.length;
       renderCurrentAd();
-    }, 30000);
+    }, 25000);
   }
 
   function hideAdSidebar() {
@@ -229,34 +316,110 @@ const PaywallManager = (() => {
     }
   }
 
+  function openExternalLink(url) {
+    const safeUrl = sanitizeExternalUrl(url);
+    if (window.AndroidBridge && window.AndroidBridge.openExternalUrl) {
+      window.AndroidBridge.openExternalUrl(safeUrl);
+    } else {
+      window.open(safeUrl, "_blank", "noopener");
+    }
+  }
+
+  function openAdTarget(ad) {
+    if (!ad) return;
+    if (ad.action === "pro") {
+      openProModal();
+      return;
+    }
+    openExternalLink(ad.url);
+  }
+
+  function nextAd() {
+    if (!affiliateAds.length) return;
+    currentAdIndex = (currentAdIndex + 1) % affiliateAds.length;
+    renderCurrentAd();
+  }
+
   function renderCurrentAd() {
     const slot = document.getElementById("adRotatorSlot");
-    if (!slot) return;
+    if (!slot || !affiliateAds.length) return;
 
-    const ad = SAMPLE_ADS[currentAdIndex];
+    const ad = affiliateAds[currentAdIndex % affiliateAds.length];
+    const targetUrl = ad.action === "pro"
+      ? `${checkoutBaseUrl}?device=${encodeURIComponent(deviceId)}`
+      : sanitizeExternalUrl(ad.url);
+
+    const visualMarkup = ad.imageUrl
+      ? `<img src="${escapeAdHtml(sanitizeExternalUrl(ad.imageUrl))}" alt="${escapeAdHtml(ad.title)}" loading="lazy">`
+      : `<span style="font-size: 2.6rem;">${escapeAdHtml(ad.icon || "🛒")}</span>`;
 
     slot.style.opacity = "0";
     setTimeout(() => {
       slot.innerHTML = `
         <div class="ad-card">
-          <div class="ad-image-slot" style="background: ${ad.color}; font-size: 3rem;">
-            ${ad.icon}
+          <div class="ad-image-slot" style="background: ${escapeAdHtml(ad.color || "linear-gradient(135deg, #9a3412, #ea580c)")};">
+            <div class="ad-badges-row">
+              <span class="ad-store-pill">${escapeAdHtml(ad.store || "Oferta")}</span>
+              ${ad.badge ? `<span class="ad-highlight-pill">${escapeAdHtml(ad.badge)}</span>` : ""}
+            </div>
+            ${visualMarkup}
           </div>
           <div class="ad-details">
-            <div class="ad-title">${ad.title}</div>
-            <div class="ad-text">${ad.desc}</div>
-            <a class="ad-cta-btn" onclick="PaywallManager.openProModal()">${ad.cta}</a>
+            <div class="ad-title">${escapeAdHtml(ad.title)}</div>
+            <div class="ad-text">${escapeAdHtml(ad.desc)}</div>
+            ${ad.priceTag ? `<span class="ad-price-chip">${escapeAdHtml(ad.priceTag)}</span>` : ""}
+            <button type="button" class="ad-cta-btn" id="adCtaBtn">${escapeAdHtml(ad.cta || "Ver oferta →")}</button>
           </div>
         </div>
 
-        <!-- Google AdSense Container Placeholder (ready for client ca-pub-ID) -->
-        <div style="background: rgba(255,255,255,0.02); border: 1px dashed rgba(255,255,255,0.1); border-radius: 10px; padding: 14px; text-align: center; margin-top: 8px;">
-          <div style="font-size:0.68rem; color:#9ca3af; margin-bottom:4px;">ESPACIO GOOGLE ADSENSE</div>
-          <div style="font-size:0.75rem; color:#6366f1; font-weight:600;">Banner 250x250 / Display Ad</div>
+        <div class="ad-qr-strip">
+          <div class="ad-qr-box" id="adQrContainer"></div>
+          <div class="ad-qr-caption">
+            <strong>Escanea con tu celular</strong>
+            <span>${ad.action === "pro" ? "Activa tu TV al instante" : "Abre esta oferta directo en tu teléfono"}</span>
+          </div>
+        </div>
+
+        <div class="ad-nav-row">
+          <span class="ad-counter">${currentAdIndex + 1} / ${affiliateAds.length}</span>
+          <button type="button" class="ad-next-btn" id="adNextBtn">Siguiente oferta ›</button>
         </div>
       `;
+
+      const ctaBtn = document.getElementById("adCtaBtn");
+      if (ctaBtn) {
+        ctaBtn.onclick = () => openAdTarget(ad);
+      }
+
+      const nextBtn = document.getElementById("adNextBtn");
+      if (nextBtn) {
+        nextBtn.onclick = () => {
+          nextAd();
+          if (adRotateInterval) {
+            clearInterval(adRotateInterval);
+            adRotateInterval = setInterval(() => {
+              currentAdIndex = (currentAdIndex + 1) % affiliateAds.length;
+              renderCurrentAd();
+            }, 25000);
+          }
+        };
+      }
+
+      const qrEl = document.getElementById("adQrContainer");
+      if (qrEl && window.QRCode) {
+        qrEl.innerHTML = "";
+        new window.QRCode(qrEl, {
+          text: targetUrl,
+          width: 70,
+          height: 70,
+          colorDark: "#0c0f17",
+          colorLight: "#ffffff",
+          correctLevel: window.QRCode.CorrectLevel.M,
+        });
+      }
+
       slot.style.opacity = "1";
-    }, 200);
+    }, 180);
   }
 
   /* ================= Online Automatic Activation & Polling ================= */

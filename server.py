@@ -57,6 +57,7 @@ def create_app() -> web.Application:
     # Static assets
     app.router.add_static("/css/", path=str(BASE_DIR / "css"), name="css")
     app.router.add_static("/js/", path=str(BASE_DIR / "js"), name="js")
+    app.router.add_static("/data/", path=str(BASE_DIR / "data"), name="data")
     app.router.add_static("/downloads/", path=str(BASE_DIR / "downloads"), name="downloads")
     app.router.add_static("/app/css/", path=str(BASE_DIR / "android" / "assets" / "css"), name="app_css")
     app.router.add_static("/app/js/", path=str(BASE_DIR / "android" / "assets" / "js"), name="app_js")

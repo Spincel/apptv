@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-01",
+  "ads": [
+    {
+      "id": "fire-tv-4k",
+      "action": "external",
+      "store": "Amazon Afiliado",
+      "badge": "TOP TV",
+      "title": "Streaming Stick 4K para tu Pantalla",
+      "desc": "Convierte cualquier televisor en Smart TV fluida con Android / Google TV y control por voz.",
+      "priceTag": "Ver oferta en Amazon",
+      "cta": "Ver producto →",
+      "url": "https://www.amazon.com.mx/s?k=fire+tv+stick+4k",
+      "icon": "📺",
+      "color": "linear-gradient(135deg, #9a3412, #ea580c)"
+    },
+    {
+      "id": "airmouse-teclado",
+      "action": "external",
+      "store": "Mercado Libre",
+      "badge": "IDEAL APK",
+      "title": "Control AirMouse + Teclado Inalámbrico",
+      "desc": "Busca canales y escribe contraseñas en segundos en tu TV Box o Smart TV.",
+      "priceTag": "Desde $249 MXN aprox.",
+      "cta": "Ver en Mercado Libre →",
+      "url": "https://listado.mercadolibre.com.mx/control-air-mouse-teclado",
+      "icon": "🎮",
+      "color": "linear-gradient(135deg, #065f46, #10b981)"
+    },
+    {
+      "id": "keopstore-equipos",
+      "action": "external",
+      "store": "KeopStore Oficial",
+      "badge": "GARANTÍA",
+      "title": "PCs, Mini PCs y Software a Medida",
+      "desc": "Estaciones de trabajo probadas 24h, punto de venta offline y generador QR gratis.",
+      "priceTag": "Envíos a todo México",
+      "cta": "Visitar KeopStore →",
+      "url": "https://www.keopstore.online/#computadoras",
+      "icon": "🖥️",
+      "color": "linear-gradient(135deg, #c2410c, #f59e0b)"
+    },
+    {
+      "id": "hdmi-21-cable",
+      "action": "external",
+      "store": "Amazon Afiliado",
+      "badge": "4K / 120Hz",
+      "title": "Cable HDMI 2.1 Ultra High Speed",
+      "desc": "Evita parpadeos y cortes de video 4K HDR entre tu TV Box o PC y la pantalla.",
+      "priceTag": "Ver precio hoy",
+      "cta": "Ver en Amazon →",
+      "url": "https://www.amazon.com.mx/s?k=cable+hdmi+2.1+4k",
+      "icon": "⚡",
+      "color": "linear-gradient(135deg, #1e3a8a, #0284c7)"
+    },
+    {
+      "id": "smartertv-pro",
+      "action": "pro",
+      "store": "SmarterTV PRO",
+      "badge": "SIN ANUNCIOS",
+      "title": "Desbloquea Pantalla Completa 100%",
+      "desc": "Quita esta barra lateral para siempre o por mes y disfruta tus canales en pantalla completa.",
+      "priceTag": "Desde $49 MXN",
+      "cta": "💎 Activar PRO ahora",
+      "url": "https://iptv.keopstore.online/#pricing",
+      "icon": "💎",
+      "color": "linear-gradient(135deg, #b45309, #f59e0b)"
+    }
+  ]
+}
